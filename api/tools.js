@@ -1,11 +1,4 @@
-import { Pool } from 'pg';
-import dotenv from 'dotenv';
-dotenv.config();
-
-const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl: { rejectUnauthorized: false }
-});
+import { getDatabasePool } from '../lib/db.js';
 
 const VALID_PRICING = new Set(['Free', 'Freemium', 'Paid']);
 
@@ -96,7 +89,7 @@ export default async function handler(req, res) {
             `;
         }
 
-        const { rows } = await pool.query(queryText, queryParams);
+        const { rows } = await getDatabasePool().query(queryText, queryParams);
         res.status(200).json(rows.map(normalizeToolRow));
     } catch (error) {
         console.error('Database error:', error);
