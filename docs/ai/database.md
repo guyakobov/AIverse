@@ -73,6 +73,8 @@ Rules:
   ```
 
 - Keep credentials in environment variables or a secret manager.
+- The catalog API, suggestion API, and database scripts use the shared pool in `lib/db.js` with `DATABASE_URL` as their only connection setting. Vercel supplies it at runtime; local commands can load it from an ignored `.env` file. Use the appropriate Neon branch for each environment and do not copy production credentials for local or Preview tests.
+- Legacy Postgres variables created by an integration are not read by this repository. Before removing them from a deployment environment, check whether other deployed code or services still use them.
 - Use migrations for schema changes.
 - Document backup and restore requirements.
 - Use Neon MCP tools first for schema, data, and connection work.

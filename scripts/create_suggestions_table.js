@@ -1,15 +1,6 @@
-import pg from 'pg';
-import dotenv from 'dotenv';
-const { Pool } = pg;
+import { getDatabasePool } from '../lib/db.js';
 
-dotenv.config();
-
-const pool = new Pool({
-    connectionString: process.env.POSTGRES_URL || process.env.DATABASE_URL,
-    ssl: {
-        rejectUnauthorized: false
-    }
-});
+const pool = getDatabasePool();
 
 async function createTable() {
     const client = await pool.connect();

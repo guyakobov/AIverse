@@ -1,4 +1,4 @@
-import { sql } from '@vercel/postgres';
+import { getDatabasePool } from '../lib/db.js';
 
 export default async function handler(req, res) {
     if (req.method !== 'POST') {
@@ -12,11 +12,12 @@ export default async function handler(req, res) {
             return res.status(400).json({ error: 'Missing required fields' });
         }
 
-        const result = await sql`
-            INSERT INTO suggestions (name, description, category, url, pricing, tags)
-            VALUES (${name}, ${description}, ${category}, ${url}, ${pricing}, ${tags})
-            RETURNING id;
-        `;
+        const result = await getDatabasePool().query(
+            `INSERT INTO suggestions (name, description, category, url, pricing, tags)
+             VALUES ($1, $2, $3, $4, $5, $6)
+             RETURNING id`,
+            [name, description, category, url, pricing, tags]
+        );
 
         res.status(201).json({
             success: true,
