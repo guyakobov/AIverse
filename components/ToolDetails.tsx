@@ -18,11 +18,12 @@ import {
 interface ToolDetailsProps {
     tool: Tool;
     onBack: () => void;
+    backLabel: string;
     isFavorite: boolean;
     onToggleFavorite: () => void;
 }
 
-export const ToolDetails: React.FC<ToolDetailsProps> = ({ tool, onBack, isFavorite, onToggleFavorite }) => {
+export const ToolDetails: React.FC<ToolDetailsProps> = ({ tool, onBack, backLabel, isFavorite, onToggleFavorite }) => {
     const IconComponent = ICON_MAP[tool.icon] || ICON_MAP['Cpu'];
     const CategoryIcon = CATEGORY_ICONS[tool.category] || ICON_MAP['Layout'];
     const colors = CATEGORY_COLORS[tool.category] || CATEGORY_COLORS['All'];
@@ -39,12 +40,11 @@ export const ToolDetails: React.FC<ToolDetailsProps> = ({ tool, onBack, isFavori
             <button
                 onClick={onBack}
                 className="flex items-center gap-2 text-slate-400 hover:text-white mb-6 sm:mb-8 transition-colors group px-4 sm:px-0 focus:outline-none"
-                aria-label="Back to Tool Directory"
             >
                 <div className="p-1.5 sm:p-2 bg-slate-900 rounded-lg group-hover:bg-slate-800 border border-slate-800" aria-hidden="true">
                     <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
                 </div>
-                <span className="font-bold uppercase tracking-widest text-[10px] sm:text-xs">Back to Directory</span>
+                <span className="font-bold uppercase tracking-widest text-[10px] sm:text-xs">{backLabel}</span>
             </button>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 px-4 sm:px-0">
