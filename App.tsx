@@ -8,10 +8,10 @@ import { ToolDetails } from './components/ToolDetails';
 import { LegalPage } from './components/LegalPage';
 import { CookieConsent } from './components/CookieConsent';
 import { AccessibilityWidget } from './components/AccessibilityWidget';
+import { categoryPath, categorySlug, readRoute } from './lib/routes.js';
 import { Cpu, ArrowUpDown, Tag as TagIcon, X, Heart, LayoutGrid, Bookmark, Loader2, ChevronRight } from 'lucide-react';
 
 type SortOption = 'default' | 'name' | 'category' | 'pricing';
-type View = 'home' | 'favorites' | 'submit' | 'tool-details' | 'legal';
 type LegalType = 'terms' | 'privacy' | 'disclaimer' | 'accessibility' | 'dmca' | 'cookies' | 'imprint' | 'contact' | 'editorial' | 'disclosure';
 
 const App: React.FC = () => {
@@ -19,65 +19,45 @@ const App: React.FC = () => {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const [view, setView] = useState<View>('home');
-    const [activeCategory, setActiveCategory] = useState<Category>('All');
+    const [route, setRoute] = useState(() => readRoute(window.location));
+    const { view } = route;
+    const selectedToolId = view === 'tool-details' ? route.id : null;
+    const legalType = view === 'legal' ? route.type as LegalType : null;
     const [recommendations, setRecommendations] = useState<RecommendationResult[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [sortBy, setSortBy] = useState<SortOption>('default');
     const [selectedTags, setSelectedTags] = useState<string[]>([]);
-    const [selectedToolId, setSelectedToolId] = useState<number | null>(null);
-    const [legalType, setLegalType] = useState<LegalType | null>(null);
     const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const requestId = useRef(0);
 
-    // Dynamic Page Title & Hash routing
     useEffect(() => {
-        const handleHashChange = () => {
-            const hash = window.location.hash;
-            let title = 'AIverse - Best AI Tools Directory';
-
-            if (hash.startsWith('#tool/')) {
-                const idString = hash.replace('#tool/', '');
-                const id = parseInt(idString, 10);
-                if (!isNaN(id)) {
-                    setSelectedToolId(id);
-                    setView('tool-details');
-                }
-                // Title will be updated in ToolDetails or after tool fetch
-            } else if (hash.startsWith('#legal/')) {
-                const type = hash.replace('#legal/', '') as LegalType;
-                setLegalType(type);
-                setView('legal');
-                title = `${type.charAt(0).toUpperCase() + type.slice(1)} - AIverse`;
-            } else if (hash === '#favorites') {
-                setView('favorites');
-                title = 'My Favorites - AIverse';
-            } else if (hash === '#submit') {
-                setView('submit');
-                title = 'Submit a Tool - AIverse';
-            } else {
-                setView('home');
-            }
-            document.title = title;
+        const syncRoute = () => setRoute(readRoute(window.location));
+        window.addEventListener('popstate', syncRoute);
+        window.addEventListener('hashchange', syncRoute);
+        return () => {
+            window.removeEventListener('popstate', syncRoute);
+            window.removeEventListener('hashchange', syncRoute);
         };
-
-        window.addEventListener('hashchange', handleHashChange);
-        handleHashChange(); // Initial check
-
-        return () => window.removeEventListener('hashchange', handleHashChange);
     }, []);
 
-    // Update title when tool is selected
-    useEffect(() => {
-        if (view === 'tool-details' && selectedToolId) {
-            const tool = tools.find(t => t.id === selectedToolId);
-            if (tool) {
-                document.title = `${tool.name} - AIverse Executive Directory`;
-            }
+    const navigate = (path: string, state: { returnTo?: string } | null = null, scroll = true) => {
+        if (window.location.pathname + window.location.search + window.location.hash !== path) {
+            window.history.pushState(state, '', path);
+            setRoute(readRoute(window.location));
         }
-    }, [view, selectedToolId, tools]);
+        if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const followCategory = (event: React.MouseEvent<HTMLAnchorElement>, category: Category) => {
+        // Let native links handle new tabs, new windows, and copied links.
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        navigate(categoryPath(category), null, false);
+    };
 
     const fetchTools = async (search?: string) => {
+        const currentRequest = ++requestId.current;
         setIsLoading(true);
         setError(null);
         try {
@@ -85,12 +65,13 @@ const App: React.FC = () => {
             const response = await fetch(url, { cache: 'no-store' });
             if (!response.ok) throw new Error('Failed to fetch tools');
             const data = await response.json();
-            setTools(Array.isArray(data) ? data : []);
+            if (requestId.current === currentRequest) setTools(Array.isArray(data) ? data : []);
         } catch (err) {
+            if (requestId.current !== currentRequest) return;
             console.error("Error fetching tools:", err);
             setError('Failed to load tools. Please try again later.');
         } finally {
-            setIsLoading(false);
+            if (requestId.current === currentRequest) setIsLoading(false);
         }
     };
 
@@ -145,7 +126,7 @@ const App: React.FC = () => {
 
     const availableCategories = useMemo(() => {
         const knownCategories = CATEGORIES.filter(category => category !== 'All');
-        const discoveredCategories = [...new Set(
+        const discoveredCategories = [...new Set<string>(
             tools
                 .map(tool => tool.category)
                 .filter((category): category is string => typeof category === 'string' && category.trim().length > 0)
@@ -156,6 +137,31 @@ const App: React.FC = () => {
         return ['All', ...knownCategories, ...discoveredCategories];
     }, [tools]);
 
+    const activeCategory = view === 'home' && route.category
+        ? availableCategories.find(category => category !== 'All' && categorySlug(category) === route.category)
+        : 'All';
+
+    useEffect(() => {
+        let title = 'AIverse - Best AI Tools Directory';
+        if (view === 'favorites') title = 'My Favorites - AIverse';
+        if (view === 'submit') title = 'Submit a Tool - AIverse';
+        if (legalType) title = `${legalType.charAt(0).toUpperCase() + legalType.slice(1)} - AIverse`;
+        if (view === 'home' && activeCategory && activeCategory !== 'All') title = `${activeCategory} AI Tools - AIverse`;
+        if (selectedToolId) {
+            const tool = tools.find(t => t.id === selectedToolId);
+            if (tool) title = `${tool.name} - AIverse Executive Directory`;
+        }
+        document.title = title;
+    }, [view, activeCategory, legalType, selectedToolId, tools]);
+
+    // A browser-back navigation from a transient search must restore the full catalog.
+    useEffect(() => {
+        if (view !== 'home' || !route.category || !searchQuery) return;
+        if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+        setSearchQuery('');
+        fetchTools();
+    }, [route, searchQuery, view]);
+
     // Derived state for tools to display
     const displayedTools = useMemo(() => {
         let result: { tool: Tool, reason?: string }[] = [];
@@ -164,7 +170,7 @@ const App: React.FC = () => {
             const favTools = tools.filter(t => favorites.includes(t.id));
             result = favTools.map(t => ({ tool: t, reason: undefined }));
         } else {
-            if (searchQuery.length > 0) {
+            if (searchQuery.length > 0 && activeCategory === 'All') {
                 const lowerQuery = searchQuery.toLowerCase();
                 const matchedTools = tools.filter(t =>
                     t.name.toLowerCase().includes(lowerQuery) ||
@@ -202,7 +208,7 @@ const App: React.FC = () => {
                     return 0;
             }
         });
-    }, [view, activeCategory, recommendations, sortBy, selectedTags, favorites, tools]);
+    }, [view, activeCategory, searchQuery, sortBy, selectedTags, favorites, tools]);
 
     // Grouping tools by category for the "All" view
     const groupedTools = useMemo<Record<string, { tool: Tool, reason?: string }[]> | null>(() => {
@@ -220,10 +226,9 @@ const App: React.FC = () => {
 
     const handleAISearch = async (query: string) => {
         setSearchQuery(query);
-        setActiveCategory('All');
         setSortBy('default');
         setSelectedTags([]);
-        if (view !== 'home') setView('home');
+        if (view !== 'home' || activeCategory !== 'All') navigate('/', null, false);
 
         // Debounce search
         if (searchTimeoutRef.current) {
@@ -236,12 +241,12 @@ const App: React.FC = () => {
     };
 
     const resetFilters = () => {
+        if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
         setRecommendations([]);
         setSearchQuery('');
         setSortBy('default');
         setSelectedTags([]);
-        setActiveCategory('All');
-        if (view !== 'home') setView('home');
+        if (view !== 'home' || activeCategory !== 'All') navigate('/', null, false);
         fetchTools();
     };
 
@@ -258,38 +263,25 @@ const App: React.FC = () => {
         return searchQuery.length > 0 || activeCategory !== 'All' || selectedTags.length > 0;
     }, [view, searchQuery, activeCategory, selectedTags]);
 
-    const goHome = () => {
-        window.location.hash = '';
-        setView('home');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
+    const goHome = () => navigate('/');
 
     const goFavorites = () => {
-        window.location.hash = 'favorites';
-        setView('favorites');
+        navigate('/favorites');
         setSortBy('default');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
-    const goSubmit = () => {
-        window.location.hash = 'submit';
-        setView('submit');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    const goSubmit = () => navigate('/submit');
 
     const openToolDetails = (id: number) => {
-        window.location.hash = `tool/${id}`;
-        setSelectedToolId(id);
-        setView('tool-details');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        navigate(`/tool/${id}`, { returnTo: view === 'favorites' ? '/favorites' : categoryPath(activeCategory || 'All') });
     };
 
-    const openLegalPage = (type: LegalType) => {
-        window.location.hash = `legal/${type}`;
-        setLegalType(type);
-        setView('legal');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+    const returnFromTool = () => {
+        if (window.history.state?.returnTo) window.history.back();
+        else goHome();
     };
+
+    const openLegalPage = (type: LegalType) => navigate(`/legal/${type}`);
 
     const FooterLink = ({ type, label }: { type: LegalType, label: string }) => (
         <li>
@@ -366,10 +358,12 @@ const App: React.FC = () => {
                         return tool ? (
                             <ToolDetails
                                 tool={tool}
-                                onBack={goHome}
+                                onBack={returnFromTool}
                                 isFavorite={favorites.includes(tool.id)}
                                 onToggleFavorite={() => toggleFavorite(tool.id)}
                             />
+                        ) : isLoading ? (
+                            <div className="py-32 text-center" role="status">Loading tool…</div>
                         ) : (
                             <div className="py-32 text-center">
                                 <h2 className="text-2xl font-bold text-white mb-4">Tool not found</h2>
@@ -459,28 +453,26 @@ const App: React.FC = () => {
                                                     {/* Category Tabs */}
                                                         <div
                                                         className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 w-full max-w-5xl bg-slate-900/30 p-2 rounded-2xl border border-slate-800/50 backdrop-blur-sm"
-                                                        role="tablist"
+                                                        role="navigation"
                                                         aria-label="Filter by Tool Category"
                                                     >
                                                         {availableCategories.map((cat) => {
                                                             const colorSet = CATEGORY_COLORS[cat] || CATEGORY_COLORS['All'];
                                                             const CatIcon = CATEGORY_ICONS[cat] || LayoutGrid;
                                                             return (
-                                                                <button
+                                                                <a
                                                                     key={cat}
-                                                                    onClick={() => setActiveCategory(cat)}
+                                                                    href={categoryPath(cat)}
+                                                                    onClick={event => followCategory(event, cat)}
                                                                     className={`px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 flex items-center justify-center gap-2.5 active:scale-95 w-full ${activeCategory === cat
                                                                         ? `bg-${colorSet.primary} text-white shadow-lg shadow-${colorSet.primary}/30`
                                                                         : 'text-slate-500 hover:text-slate-200 hover:bg-slate-800/50'
                                                                         }`}
-                                                                    role="tab"
-                                                                    aria-selected={activeCategory === cat}
-                                                                    aria-pressed={activeCategory === cat}
-                                                                    aria-controls={`category-panel-${cat}`}
+                                                                    aria-current={activeCategory === cat ? 'page' : undefined}
                                                                 >
                                                                     <CatIcon size={16} />
                                                                     {cat}
-                                                                </button>
+                                                                </a>
                                                             );
                                                         })}
                                                     </div>
@@ -538,12 +530,13 @@ const App: React.FC = () => {
                                                                 <p className="text-slate-500 text-sm font-bold uppercase tracking-[0.2em]">{toolsInCategory.length} Available Tools</p>
                                                             </div>
                                                             <div className="flex-grow h-px bg-slate-800/50 ml-4"></div>
-                                                            <button
-                                                                onClick={() => setActiveCategory(cat as Category)}
+                                                            <a
+                                                                href={categoryPath(cat)}
+                                                                onClick={event => followCategory(event, cat)}
                                                                 className="flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-white transition-all uppercase tracking-widest group"
                                                             >
                                                                 View All <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
-                                                            </button>
+                                                            </a>
                                                         </div>
                                                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                                                             {toolsInCategory.map((item) => (
