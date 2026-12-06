@@ -5,6 +5,12 @@ Project change history. Formatting rules are defined in
 
 ## Version 0.0.0 - 2026-12-06
 
+- Description: Kept tool details nested under their selected category and restored the category from shared tool links.
+- Commit: `f15cdad`
+- Status: `success`
+
+## Version 0.0.0 - 2026-12-06
+
 - Description: Added shareable URL paths for categories and other directory pages, including direct loads, history and older hash links.
 - Commit: `be8c84c`
 - Status: `success`
