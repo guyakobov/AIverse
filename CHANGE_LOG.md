@@ -3,6 +3,12 @@
 Project change history. Formatting rules are defined in
 [`docs/ai/changelog.md`](docs/ai/changelog.md).
 
+## Version 0.0.0 - 2026-12-06
+
+- Description: Added shareable URL paths for categories and other directory pages, including direct loads, history and older hash links.
+- Commit: `be8c84c`
+- Status: `success`
+
 ## Version 0.0.0 - 2026-12-04
 
 - Description: Unified catalog, suggestion, and maintenance database access under DATABASE_URL. Added regression coverage for the shared connection.
