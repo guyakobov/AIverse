@@ -8,7 +8,7 @@ import { ToolDetails } from './components/ToolDetails';
 import { LegalPage } from './components/LegalPage';
 import { CookieConsent } from './components/CookieConsent';
 import { AccessibilityWidget } from './components/AccessibilityWidget';
-import { categoryPath, categorySlug, readRoute } from './lib/routes.js';
+import { categoryPath, categorySlug, readRoute, toolParentPath, toolPath } from './lib/routes.js';
 import { Cpu, ArrowUpDown, Tag as TagIcon, X, Heart, LayoutGrid, Bookmark, Loader2, ChevronRight } from 'lucide-react';
 
 type SortOption = 'default' | 'name' | 'category' | 'pricing';
@@ -273,12 +273,21 @@ const App: React.FC = () => {
     const goSubmit = () => navigate('/submit');
 
     const openToolDetails = (id: number) => {
-        navigate(`/tool/${id}`, { returnTo: view === 'favorites' ? '/favorites' : categoryPath(activeCategory || 'All') });
+        const category = view === 'home' ? route.category : null;
+        const returnTo = view === 'favorites' ? '/favorites' : category ? categoryPath(category) : '/';
+        navigate(toolPath(id, category), { returnTo });
     };
 
+    const savedToolOrigin = window.history.state?.returnTo;
+    const toolParent = toolParentPath(route, savedToolOrigin);
+    const toolBackLabel = view === 'tool-details' && route.category
+        ? 'Back to Category'
+        : toolParent === '/favorites' ? 'Back to Favorites' : 'Back to Directory';
     const returnFromTool = () => {
-        if (window.history.state?.returnTo) window.history.back();
-        else goHome();
+        // A click from the parent already created a history entry; a shared URL
+        // may have no parent entry at all, so derive it from its path instead.
+        if (savedToolOrigin === toolParent) window.history.back();
+        else navigate(toolParent);
     };
 
     const openLegalPage = (type: LegalType) => navigate(`/legal/${type}`);
@@ -359,6 +368,7 @@ const App: React.FC = () => {
                             <ToolDetails
                                 tool={tool}
                                 onBack={returnFromTool}
+                                backLabel={toolBackLabel}
                                 isFavorite={favorites.includes(tool.id)}
                                 onToggleFavorite={() => toggleFavorite(tool.id)}
                             />
@@ -367,7 +377,7 @@ const App: React.FC = () => {
                         ) : (
                             <div className="py-32 text-center">
                                 <h2 className="text-2xl font-bold text-white mb-4">Tool not found</h2>
-                                <button onClick={goHome} className="text-indigo-400 font-bold">Back to Home</button>
+                                <button onClick={returnFromTool} className="text-indigo-400 font-bold">{toolBackLabel}</button>
                             </div>
                         );
                     })()
